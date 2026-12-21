@@ -25,7 +25,7 @@ object WidgetRenderer {
     }
 
     @Suppress("DEPRECATION") // setRemoteAdapter/notifyAppWidgetViewDataChanged virker fortsatt og støtter minSdk 26
-    fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
+    fun render(ctx: Context, mgr: AppWidgetManager, id: Int, status: String? = null) {
         val views = RemoteViews(ctx.packageName, R.layout.widget)
         views.setOnClickPendingIntent(R.id.header, configIntent(ctx, id))
         val cfg = Store.loadConfig(ctx, id)
@@ -67,7 +67,10 @@ object WidgetRenderer {
             views.setTextViewText(R.id.subtitle, lines + updated)
         }
 
-        if (cache.error != null) {
+        if (status != null) {
+            views.setViewVisibility(R.id.status, View.VISIBLE)
+            views.setTextViewText(R.id.status, status)
+        } else if (cache.error != null) {
             views.setViewVisibility(R.id.status, View.VISIBLE)
             views.setTextViewText(R.id.status, "⚠ " + cache.error)
         } else {
@@ -100,11 +103,12 @@ object WidgetRenderer {
         mgr.notifyAppWidgetViewDataChanged(id, R.id.list)
     }
 
+    /**
+     * Viser «Oppdaterer…». Tegner hele widgeten (ikke partiallyUpdateAppWidget): på Android 16 kan en
+     * utsatt delvis oppdatering havne etter den fulle, så teksten ble hengende.
+     */
     fun showRefreshing(ctx: Context, id: Int, text: String = "Oppdaterer…") {
-        val views = RemoteViews(ctx.packageName, R.layout.widget)
-        views.setViewVisibility(R.id.status, View.VISIBLE)
-        views.setTextViewText(R.id.status, text)
-        AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(id, views)
+        render(ctx, AppWidgetManager.getInstance(ctx), id, status = text)
     }
 
     fun row(ctx: Context, d: EnturApi.Departure, now: Long, large: Boolean): RemoteViews {

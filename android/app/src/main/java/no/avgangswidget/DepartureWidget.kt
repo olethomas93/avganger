@@ -12,6 +12,7 @@ import android.os.PowerManager
 class DepartureWidget : AppWidgetProvider() {
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        Store.adoptOrphans(ctx, WidgetRenderer.allIds(ctx))
         ids.forEach { WidgetRenderer.render(ctx, mgr, it) }
         RefreshWorker.schedulePeriodic(ctx)
         scheduleTick(ctx)
@@ -20,6 +21,13 @@ class DepartureWidget : AppWidgetProvider() {
 
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, newOptions: Bundle) {
         WidgetRenderer.render(ctx, mgr, id)
+    }
+
+    /** Hjemskjermen/sikkerhetskopien har gitt widgetene nye id-er: flytt oppsettet med. */
+    override fun onRestored(ctx: Context, oldIds: IntArray, newIds: IntArray) {
+        oldIds.zip(newIds).forEach { (from, to) -> Store.move(ctx, from, to) }
+        WidgetRenderer.renderAll(ctx)
+        RefreshWorker.refreshNow(ctx, newIds)
     }
 
     override fun onDeleted(ctx: Context, ids: IntArray) {
@@ -40,6 +48,15 @@ class DepartureWidget : AppWidgetProvider() {
         when (intent.action) {
             ACTION_REFRESH -> {
                 val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                val live = WidgetRenderer.allIds(ctx)
+                if (id != AppWidgetManager.INVALID_APPWIDGET_ID && id !in live) {
+                    // Knappen tilhører en gammel id (hjemskjermen har gitt widgeten ny id):
+                    // flytt oppsettet til den nye id-en og oppdater alle widgets.
+                    Store.adoptOrphans(ctx, live)
+                    live.forEach { WidgetRenderer.showRefreshing(ctx, it) }
+                    RefreshWorker.refreshFromReceiver(ctx, goAsync(), live)
+                    return
+                }
                 if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
                     WidgetRenderer.showRefreshing(ctx, id)
                     // Hent direkte – WorkManager kan utsette jobben lenge for apper som sjelden åpnes
@@ -57,6 +74,7 @@ class DepartureWidget : AppWidgetProvider() {
      */
     private fun onTick(ctx: Context) {
         if (!ctx.getSystemService(PowerManager::class.java).isInteractive) return
+        Store.adoptOrphans(ctx, WidgetRenderer.allIds(ctx))
         WidgetRenderer.renderAll(ctx)
         val now = System.currentTimeMillis()
         val stale = WidgetRenderer.allIds(ctx).filter { id ->

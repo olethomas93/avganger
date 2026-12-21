@@ -180,4 +180,32 @@ object Store {
     fun delete(ctx: Context, id: Int) {
         prefs(ctx).edit().remove("cfg_$id").remove("cache_$id").apply()
     }
+
+    /** Flytter oppsett og data til en ny widget-id (når hjemskjermen gir widgeten ny id). */
+    fun move(ctx: Context, from: Int, to: Int) {
+        if (from == to) return
+        val p = prefs(ctx)
+        val cfg = p.getString("cfg_$from", null) ?: return
+        p.edit().putString("cfg_$to", cfg)
+            .apply { p.getString("cache_$from", null)?.let { putString("cache_$to", it) } }
+            .remove("cfg_$from").remove("cache_$from").commit()
+    }
+
+    /** Widget-id-er som har lagret oppsett. */
+    fun configuredIds(ctx: Context): List<Int> =
+        prefs(ctx).all.keys.mapNotNull { k -> k.removePrefix("cfg_").takeIf { k.startsWith("cfg_") }?.toIntOrNull() }
+
+    /**
+     * Gir widgets uten oppsett det «foreldreløse» oppsettet fra en widget-id som ikke finnes lenger.
+     * Hjemskjermen kan gi en widget ny id (gjenoppretting, oppdatering) uten at appen varsles.
+     */
+    fun adoptOrphans(ctx: Context, liveIds: IntArray) {
+        val live = liveIds.toSet()
+        val orphans = configuredIds(ctx).filter { it !in live }.sortedDescending().toMutableList()
+        if (orphans.isEmpty()) return
+        liveIds.filter { loadConfig(ctx, it) == null }.sorted().forEach { id ->
+            val from = orphans.removeFirstOrNull() ?: return
+            move(ctx, from, id)
+        }
+    }
 }
