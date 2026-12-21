@@ -42,7 +42,8 @@ class DepartureWidget : AppWidgetProvider() {
                 val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
                 if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
                     WidgetRenderer.showRefreshing(ctx, id)
-                    RefreshWorker.refreshNow(ctx, intArrayOf(id))
+                    // Hent direkte – WorkManager kan utsette jobben lenge for apper som sjelden åpnes
+                    RefreshWorker.refreshFromReceiver(ctx, goAsync(), intArrayOf(id))
                 }
             }
             ACTION_TICK -> onTick(ctx)
@@ -66,7 +67,7 @@ class DepartureWidget : AppWidgetProvider() {
                 (now - cache.updatedAt > 60_000 &&
                     (cache.departures.any { it.expected < now - 30_000 } || cache.trips.any { it.start < now - 30_000 }))
         }
-        if (stale.isNotEmpty()) RefreshWorker.refreshNow(ctx, stale.toIntArray())
+        if (stale.isNotEmpty()) RefreshWorker.refreshFromReceiver(ctx, goAsync(), stale.toIntArray())
     }
 
     companion object {
@@ -76,6 +77,15 @@ class DepartureWidget : AppWidgetProvider() {
         private fun tickIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
             ctx, 0, Intent(ctx, DepartureWidget::class.java).setAction(ACTION_TICK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        /** Ber widgeten oppdatere seg med en gang (samme vei som ↻). Ugyldig id = alle widgets. */
+        fun requestRefresh(ctx: Context, id: Int) {
+            val ids = if (id != AppWidgetManager.INVALID_APPWIDGET_ID) intArrayOf(id) else WidgetRenderer.allIds(ctx)
+            ids.forEach { wid ->
+                ctx.sendBroadcast(Intent(ctx, DepartureWidget::class.java).setAction(ACTION_REFRESH)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid))
+            }
+        }
 
         fun scheduleTick(ctx: Context) {
             ctx.getSystemService(AlarmManager::class.java).setRepeating(

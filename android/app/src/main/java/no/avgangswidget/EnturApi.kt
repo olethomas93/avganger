@@ -350,8 +350,8 @@ object EnturApi {
     private fun request(url: String, postBody: String?): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
-            conn.connectTimeout = 10_000
-            conn.readTimeout = 15_000
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 12_000
             conn.setRequestProperty("ET-Client-Name", CLIENT_NAME)
             conn.setRequestProperty("Accept", "application/json")
             if (postBody != null) {

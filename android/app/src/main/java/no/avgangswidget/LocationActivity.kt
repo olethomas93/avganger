@@ -31,13 +31,18 @@ class LocationActivity : AppCompatActivity() {
 
     private fun locate() {
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) WidgetRenderer.showRefreshing(this, widgetId, getString(R.string.finding_position))
+        val app = applicationContext
         lifecycleScope.launch {
-            val loc = LocationHelper.current(this@LocationActivity)
-            if (loc == null) Toast.makeText(this@LocationActivity, R.string.location_unavailable, Toast.LENGTH_LONG).show()
-            LocationHelper.remember(this@LocationActivity, loc)
-            RefreshWorker.refreshNow(this@LocationActivity,
-                if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) intArrayOf(widgetId) else null)
-            finish()
+            try {
+                val loc = LocationHelper.current(this@LocationActivity, timeoutMs = 8_000)
+                if (loc == null) Toast.makeText(this@LocationActivity, R.string.location_unavailable, Toast.LENGTH_LONG).show()
+                LocationHelper.remember(app, loc)
+            } finally {
+                // Oppdateringen gjøres av widgeten selv (goAsync), også om aktiviteten ble avbrutt.
+                // Da blir ikke hjemskjermen blokkert mens avgangene hentes.
+                DepartureWidget.requestRefresh(app, widgetId)
+                if (!isFinishing) finish()
+            }
         }
     }
 
