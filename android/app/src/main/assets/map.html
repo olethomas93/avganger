@@ -76,8 +76,8 @@
   </div>
   <div class="src"><span class="dot" id="dot"></span><span id="source">Henter posisjon …</span></div>
   <div class="facts">
-    <div class="fact"><div class="k">Neste stopp</div><div class="v" id="nextTime">–</div><div class="s" id="nextName"></div></div>
-    <div class="fact"><div class="k" id="mineLabel">Ved din holdeplass</div><div class="v" id="mineTime">–</div><div class="s" id="mineName"></div></div>
+    <div class="fact"><div class="k" id="nextLabel">Neste stopp</div><div class="v" id="nextTime">–</div><div class="s" id="nextName"></div></div>
+    <div class="fact"><div class="k" id="mineLabel">Din avgang</div><div class="v" id="mineTime">–</div><div class="s" id="mineName"></div></div>
   </div>
   <div class="err" id="err" hidden></div>
 </div>
@@ -278,17 +278,27 @@ function draw() {
       : "Beregnet posisjon fra sanntidstider (selskapet deler ikke GPS)";
   }
 
-  const next = est && stops[Math.min(est.idx + (est.state === "stop" ? 1 : 0), stops.length - 1)];
-  if (next) {
-    const a = arrTime(next.call);
-    $("nextTime").textContent = mins(a);
-    $("nextName").textContent = `${next.call.quay.name} · ${hhmm(a)}`;
-  }
+  // Venstre boks: før start viser vi når turen starter – eller, hvis den starter ved din holdeplass
+  // (typisk ferge), når den er fremme. Underveis: neste stopp.
   const mine = stops.find(s => s.call.quay.id === MY_QUAY);
+  const last = stops[stops.length - 1];
+  let left = null, leftLabel = "Neste stopp", leftTime = null;
+  if (est?.state === "start" && stops.length) {
+    if (stops[0] === mine && last && last !== mine) { left = last; leftLabel = "Fremme"; leftTime = arrTime(last.call); }
+    else { left = stops[0]; leftLabel = "Starter"; leftTime = depTime(stops[0].call); }
+  } else if (est) {
+    left = stops[Math.min(est.idx + (est.state === "stop" ? 1 : 0), stops.length - 1)];
+    leftTime = left && arrTime(left.call);
+  }
+  if (left) {
+    $("nextLabel").textContent = leftLabel;
+    $("nextTime").textContent = mins(leftTime);
+    $("nextName").textContent = `${left.call.quay.name} · ${hhmm(leftTime)}`;
+  }
   if (mine) {
     const d = depTime(mine.call), aimed = t(mine.call.aimedDepartureTime);
     const passed = d < now - 30000;
-    $("mineLabel").textContent = passed ? "Gikk fra din holdeplass" : "Ved din holdeplass";
+    $("mineLabel").textContent = passed ? "Har gått" : "Din avgang";
     $("mineTime").textContent = passed ? hhmm(d) : mins(d);
     $("mineTime").classList.toggle("late", aimed && d - aimed >= 120000);
     const delay = aimed ? Math.round((d - aimed) / 60000) : 0;
