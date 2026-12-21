@@ -19,7 +19,7 @@ class DepartureListService : RemoteViewsService() {
     }
 
     companion object {
-        const val VIEW_TYPES = 3
+        const val VIEW_TYPES = 4
 
         /** Alle radene i listen, ferdig tegnet. Brukes både av fabrikken og direkte av widgeten (Android 12+). */
         fun rows(ctx: Context, widgetId: Int, now: Long = System.currentTimeMillis()): List<RemoteViews> {

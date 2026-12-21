@@ -122,6 +122,7 @@ async function fetchTripsHome(lat, lon, home, n) {
           legs { mode distance expectedStartTime expectedEndTime aimedStartTime realtime
             line { publicCode transportMode presentation { colour textColour } }
             fromPlace { name quay { id publicCode } }
+            toPlace { name quay { publicCode } }
             serviceJourney { id } datedServiceJourney { id }
             fromEstimatedCall { destinationDisplay { frontText } cancellation }
           }
@@ -135,6 +136,28 @@ async function fetchTripsHome(lat, lon, home, n) {
   return (data.trip?.tripPatterns || [])
     .sort((a, b) => a.expectedStartTime.localeCompare(b.expectedStartTime))
     .slice(0, n);
+}
+
+/** Reisens steg som korte tekster: gange, linje med påstigning → avstigning, og bytter. */
+function tripSteps(legs) {
+  const out = [];
+  let rides = 0;
+  legs.forEach((l, i) => {
+    const m = Math.round((new Date(l.expectedEndTime) - new Date(l.expectedStartTime)) / 60000);
+    if (l.line) {
+      const from = l.fromPlace?.name || "";
+      const to = l.toPlace?.name || "";
+      const quay = l.fromPlace?.quay?.publicCode ? ` pl. ${l.fromPlace.quay.publicCode}` : "";
+      const cancelled = l.fromEstimatedCall?.cancellation ? "✕ " : "";
+      out.push(rides === 0
+        ? `${cancelled}${l.line.publicCode} ${fmt.string(new Date(l.expectedStartTime))} ${from}${quay} → ${to}`
+        : `bytt på ${from}${quay}: ${cancelled}${l.line.publicCode} → ${to}`);
+      rides++;
+    } else if (m >= 1) {
+      out.push(`🚶 ${m} min`);
+    }
+  });
+  return out;
 }
 
 // ---------- Parameter ----------
@@ -323,15 +346,14 @@ async function buildHomeWidget(cfg, family) {
     top.textColor = COLORS.text;
     top.lineLimit = 1;
     if (family !== "small") {
-      const legs = t.legs.map(l => {
-        const m = Math.round((new Date(l.expectedEndTime) - new Date(l.expectedStartTime)) / 60000);
-        return l.line ? l.line.publicCode : m >= 1 ? `🚶 ${m} min` : null;
-      }).filter(Boolean);
+      // Hvilken buss, hvor du går av og hvor du bytter – f.eks.
+      // «🚶 4 min · 34 Jekta → Fagereng · bytt: 24 → Petersborggata · 🚶 3 min · 36 min»
+      const steps = tripSteps(t.legs);
       const total = Math.round((end - new Date(t.expectedStartTime)) / 60000);
-      const det = mid.addText([...legs, `${total} min`].join(" · "));
+      const det = mid.addText([...steps, `${total} min`].join(" · "));
       det.font = Font.systemFont(10);
       det.textColor = COLORS.dim;
-      det.lineLimit = 1;
+      det.lineLimit = family === "large" ? 3 : 2;
     }
     row.addSpacer();
     const leave = Math.floor((new Date(t.expectedStartTime) - now) / 60000);

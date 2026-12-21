@@ -94,7 +94,8 @@ object Store {
                     .put("text", l.textColor ?: "").put("from", l.fromName).put("quayId", l.quayId ?: "")
                     .put("quayCode", l.quayCode ?: "").put("dest", l.destination ?: "").put("sj", l.serviceJourneyId ?: "")
                     .put("dsj", l.datedServiceJourneyId ?: "").put("start", l.start).put("aimed", l.aimedStart)
-                    .put("end", l.end).put("rt", l.realtime).put("cancelled", l.cancelled).put("dist", l.distance))
+                    .put("end", l.end).put("rt", l.realtime).put("cancelled", l.cancelled).put("dist", l.distance)
+                    .put("to", l.toName).put("toQuay", l.toQuayCode ?: ""))
             }
             arr.put(JSONObject().put("start", t.start).put("end", t.end).put("legs", legs))
         }
@@ -111,7 +112,8 @@ object Store {
                 fun str(k: String) = l.optString(k).ifBlank { null }
                 EnturApi.Leg(l.getString("mode"), str("code"), str("color"), str("text"), l.optString("from"),
                     str("quayId"), str("quayCode"), str("dest"), str("sj"), str("dsj"), l.getLong("start"),
-                    l.getLong("aimed"), l.getLong("end"), l.optBoolean("rt"), l.optBoolean("cancelled"), l.optInt("dist"))
+                    l.getLong("aimed"), l.getLong("end"), l.optBoolean("rt"), l.optBoolean("cancelled"), l.optInt("dist"),
+                    l.optString("to"), str("toQuay"))
             })
         }
 

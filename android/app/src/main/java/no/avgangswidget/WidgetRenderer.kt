@@ -161,34 +161,24 @@ object WidgetRenderer {
      * [linje] Fr. Langes gate 10:28 → hjemme 10:45     om 24 min
      *         🚶 2 min · 28 · 🚶 5 min · 21 min
      */
-    fun tripRow(ctx: Context, t: EnturApi.Trip, now: Long, large: Boolean): RemoteViews {
-        val r = RemoteViews(ctx.packageName, if (large) R.layout.widget_row_large else R.layout.widget_row)
+    /**
+     * En reise hjem: oppsummering (når du må gå, når du er hjemme, antall bytter) og deretter hvert steg:
+     * gå til holdeplassen, hvilken buss du tar og hvor du går av, hvor du bytter, og gå hjem.
+     */
+    fun tripRow(ctx: Context, t: EnturApi.Trip, now: Long, @Suppress("UNUSED_PARAMETER") large: Boolean): RemoteViews {
+        val r = RemoteViews(ctx.packageName, R.layout.widget_trip)
         val first = t.firstTransit
-        if (first != null) {
-            r.setTextViewText(R.id.line, first.publicCode)
-            r.setTextColor(R.id.line, LineColors.text(first.textColor))
-            r.setInt(R.id.line_bg, "setColorFilter", LineColors.background(first.color, first.mode))
-            r.setTextViewText(R.id.destination,
-                "${first.fromName} ${clock.format(Date(first.start))}  →  hjemme ${clock.format(Date(t.end))}")
-        } else {
-            r.setTextViewText(R.id.line, "🚶")
-            r.setTextColor(R.id.line, ctx.getColor(R.color.text_primary))
-            r.setInt(R.id.line_bg, "setColorFilter", ctx.getColor(R.color.accent_container))
-            r.setTextViewText(R.id.destination, "Gå hjem  →  hjemme ${clock.format(Date(t.end))}")
-        }
-        r.setTextColor(R.id.destination, ctx.getColor(R.color.text_primary))
-
-        // Etappene: gangetapper i minutter, transportetapper som linjenummer.
-        val legs = t.legs.mapNotNull { l ->
-            val min = ((l.end - l.start) / 60_000).toInt()
-            when {
-                l.isTransit -> (if (l.cancelled) "✕ " else "") + l.publicCode
-                min >= 1 -> "🚶 $min min"
-                else -> null
-            }
-        }
+        val transit = t.legs.filter { it.isTransit }
         val total = ((t.end - t.start) / 60_000).toInt()
-        r.setTextViewText(R.id.detail, (legs + "$total min").joinToString("  ·  "))
+        val changes = (transit.size - 1).coerceAtLeast(0)
+
+        r.setTextViewText(R.id.destination, "Hjemme ${clock.format(Date(t.end))}")
+        r.setTextViewText(R.id.detail, listOfNotNull(
+            "$total min",
+            when (changes) { 0 -> if (first != null) "direkte" else null; 1 -> "1 bytte"; else -> "$changes bytter" },
+            first?.let { "gå ${clock.format(Date(t.start))}" },
+        ).joinToString("  ·  "))
+
         val delayed = first != null && first.start - first.aimedStart >= 120_000
         val cancelled = t.legs.any { it.cancelled }
         r.setTextColor(R.id.detail, ctx.getColor(when {
@@ -198,7 +188,7 @@ object WidgetRenderer {
         }))
         r.setViewVisibility(R.id.live, if (first?.realtime == true) View.VISIBLE else View.GONE)
 
-        // Stort tall: når du må gå hjemmefra posisjonen din.
+        // Stort tall: når du må gå fra posisjonen din.
         val leaveMin = ((t.start - now) / 60_000).toInt()
         r.setTextViewText(R.id.relative, when {
             leaveMin <= 0 -> "gå nå"
@@ -210,7 +200,68 @@ object WidgetRenderer {
             leaveMin <= 2 -> R.color.delayed
             else -> R.color.text_primary
         }))
+
+        r.removeAllViews(R.id.steps)
+        tripSteps(ctx, t).forEach { r.addView(R.id.steps, it) }
         return r
+    }
+
+    private fun stepView(ctx: Context, badge: String, color: Int, textColor: Int, main: String, sub: String?, mainColor: Int? = null): RemoteViews {
+        val s = RemoteViews(ctx.packageName, R.layout.widget_trip_step)
+        s.setTextViewText(R.id.line, badge)
+        s.setTextColor(R.id.line, textColor)
+        s.setInt(R.id.line_bg, "setColorFilter", color)
+        s.setTextViewText(R.id.step_main, main)
+        mainColor?.let { s.setTextColor(R.id.step_main, it) }
+        s.setTextViewText(R.id.step_sub, sub.orEmpty())
+        s.setViewVisibility(R.id.step_sub, if (sub.isNullOrBlank()) View.GONE else View.VISIBLE)
+        return s
+    }
+
+    private fun place(name: String, quay: String?) = if (quay.isNullOrBlank()) name else "$name (pl. $quay)"
+
+    /** Stegene i en reise som egne små rader. */
+    private fun tripSteps(ctx: Context, t: EnturApi.Trip): List<RemoteViews> {
+        val walkBg = ctx.getColor(R.color.accent_container)
+        val walkText = ctx.getColor(R.color.text_primary)
+        val steps = mutableListOf<RemoteViews>()
+        val legs = t.legs
+        legs.forEachIndexed { i, l ->
+            val min = ((l.end - l.start) / 60_000).toInt().coerceAtLeast(1)
+            if (l.isTransit) {
+                // Direkte bytte uten gange mellom to transportetapper
+                val prev = legs.getOrNull(i - 1)
+                if (prev != null && prev.isTransit) {
+                    steps += stepView(ctx, "⇄", walkBg, walkText, "Bytt på ${prev.toName}", null)
+                }
+                val via = l.destination?.takeIf { it.isNotBlank() }?.let { "mot $it" }
+                val ride = ((l.end - l.start) / 60_000).toInt()
+                steps += stepView(ctx, l.publicCode.orEmpty(),
+                    LineColors.background(l.color, l.mode), LineColors.text(l.textColor),
+                    "${clock.format(Date(l.start))} ${place(l.fromName, l.quayCode)}",
+                    listOfNotNull(via, "av ${l.toName} ${clock.format(Date(l.end))}", "$ride min").joinToString("  ·  "),
+                    mainColor = if (l.cancelled) ctx.getColor(R.color.cancelled) else null)
+            } else {
+                val dist = if (l.distance >= 50) " (${l.distance} m)" else ""
+                val isLast = i == legs.lastIndex
+                val target = when {
+                    isLast -> "hjem"
+                    else -> legs.getOrNull(i + 1)?.let { n -> "til " + place(n.fromName, n.quayCode) } ?: ""
+                }
+                val prevTransit = legs.getOrNull(i - 1)?.isTransit == true
+                val nextTransit = legs.getOrNull(i + 1)?.isTransit == true
+                val main = when {
+                    prevTransit && nextTransit -> "Bytt: gå $min min $target"
+                    else -> "Gå $min min $target"
+                }
+                if (l.end - l.start >= 30_000 || legs.size == 1) {
+                    steps += stepView(ctx, "🚶", walkBg, walkText, main + dist, null)
+                } else if (prevTransit && nextTransit) {
+                    steps += stepView(ctx, "⇄", walkBg, walkText, "Bytt på ${l.fromName}", null)
+                }
+            }
+        }
+        return steps
     }
 
     /** Fill-in for kartet: bussen du skal ta (første transportetappe). */

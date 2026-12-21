@@ -44,6 +44,9 @@ object EnturApi {
         val realtime: Boolean,
         val cancelled: Boolean,
         val distance: Int,
+        /** Holdeplassen etappen ender på (der du går av / bytter). */
+        val toName: String = "",
+        val toQuayCode: String? = null,
     ) {
         val isTransit get() = mode != "foot" && publicCode != null
     }
@@ -119,6 +122,7 @@ object EnturApi {
                   legs { mode distance expectedStartTime expectedEndTime aimedStartTime realtime
                     line { publicCode transportMode presentation { colour textColour } }
                     fromPlace { name quay { id publicCode } }
+                    toPlace { name quay { publicCode } }
                     serviceJourney { id } datedServiceJourney { id }
                     fromEstimatedCall { destinationDisplay { frontText } cancellation }
                   }
@@ -162,6 +166,8 @@ object EnturApi {
                         realtime = l.optBoolean("realtime"),
                         cancelled = call?.optBoolean("cancellation") == true,
                         distance = l.optDouble("distance", 0.0).toInt(),
+                        toName = l.optJSONObject("toPlace")?.optString("name").orEmpty(),
+                        toQuayCode = l.optJSONObject("toPlace")?.optJSONObject("quay")?.optString("publicCode")?.ifBlank { null },
                     )
                 },
             )
