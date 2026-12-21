@@ -120,6 +120,10 @@ cd android
 
 ---
 
+## Last ned
+- Google Play: https://play.google.com/store/apps/details?id=com.northei.avganger
+- APK direkte: https://olethomas93.github.io/avganger/avganger.apk
+
 ## Personvern
 Personvernerklæringen ligger i [`docs/personvern.html`](docs/personvern.html) og serveres med GitHub Pages
 (Settings → Pages → «Deploy from a branch», `main`, mappen `/docs`):
