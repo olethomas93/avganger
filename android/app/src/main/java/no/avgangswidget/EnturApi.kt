@@ -47,6 +47,8 @@ object EnturApi {
         /** Holdeplassen etappen ender på (der du går av / bytter). */
         val toName: String = "",
         val toQuayCode: String? = null,
+        /** Holdeplassen (StopPlace) du går på ved – brukes bare mens reisene sammenlignes. */
+        val fromStopPlaceId: String? = null,
     ) {
         val isTransit get() = mode != "foot" && publicCode != null
     }
@@ -54,6 +56,7 @@ object EnturApi {
     /** Et reisealternativ fra posisjonen din til hjemmet. */
     data class Trip(val start: Long, val end: Long, val legs: List<Leg>) {
         val firstTransit get() = legs.firstOrNull { it.isTransit }
+        val firstStopPlaceId get() = firstTransit?.fromStopPlaceId
     }
 
     /** En linje som går fra en bestemt plattform (quay) på holdeplassen – plattformen gir retningen. */
@@ -114,27 +117,89 @@ object EnturApi {
     }
 
     /** Reisealternativer fra en posisjon til hjemmet, sortert etter avreise. */
+    private val TRIP_FIELDS = """
+        tripPatterns { expectedStartTime expectedEndTime
+          legs { mode distance expectedStartTime expectedEndTime aimedStartTime realtime
+            line { publicCode transportMode presentation { colour textColour } }
+            fromPlace { name quay { id publicCode stopPlace { id parent { id } } } }
+            toPlace { name quay { publicCode } }
+            serviceJourney { id } datedServiceJourney { id }
+            fromEstimatedCall { destinationDisplay { frontText } cancellation }
+          }
+        }
+    """.trimIndent()
+
+    /** Hvor langt unna en holdeplass kan ligge for å bli prøvd som alternativ (meter). */
+    private const val ALT_STOP_RADIUS = 1000.0
+    private const val ALT_STOPS = 4
+
+    /**
+     * Reiser hjem. Entur straffer gange hardt og foreslår helst nærmeste holdeplass. Derfor spør vi også via
+     * holdeplassene i nærheten: det kan lønne seg å gå litt lenger til en buss som kommer raskere hjem.
+     * Til slutt fjernes reiser der et annet alternativ både går senere og kommer like tidlig eller før frem.
+     */
     fun tripsHome(lat: Double, lon: Double, home: Place, count: Int): List<Trip> {
-        val query = """
-            query(${'$'}from: Location!, ${'$'}to: Location!, ${'$'}n: Int!) {
-              trip(from: ${'$'}from, to: ${'$'}to, numTripPatterns: ${'$'}n) {
-                tripPatterns { expectedStartTime expectedEndTime
-                  legs { mode distance expectedStartTime expectedEndTime aimedStartTime realtime
-                    line { publicCode transportMode presentation { colour textColour } }
-                    fromPlace { name quay { id publicCode } }
-                    toPlace { name quay { publicCode } }
-                    serviceJourney { id } datedServiceJourney { id }
-                    fromEstimatedCall { destinationDisplay { frontText } cancellation }
-                  }
-                }
-              }
-            }
-        """.trimIndent()
         fun loc(la: Double, lo: Double, name: String? = null) = JSONObject()
             .put("coordinates", JSONObject().put("latitude", la).put("longitude", lo))
             .apply { if (name != null) put("name", name) }
-        val vars = JSONObject().put("from", loc(lat, lon, "Din posisjon"))
-            .put("to", loc(home.lat, home.lon, home.label)).put("n", count + 1)
+        val from = loc(lat, lon, "Din posisjon")
+        val to = loc(home.lat, home.lon, home.label)
+
+        val main = runCatching { tripQuery(from, to, count + 3, null) }
+        val alternatives = runCatching { nearbyStopIds(lat, lon) }.getOrDefault(emptyList())
+            .let { ids ->
+                // Holdeplasser som allerede er med i hovedsøket trenger ikke eget søk
+                val used = main.getOrNull().orEmpty().mapNotNull { it.firstStopPlaceId }.toSet()
+                ids.filter { it !in used }.take(ALT_STOPS)
+            }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(ALT_STOPS.coerceAtLeast(1))
+        val viaTrips = try {
+            pool.invokeAll(alternatives.map { stopId ->
+                java.util.concurrent.Callable {
+                    runCatching { tripQuery(from, to, 3, stopId) }.getOrDefault(emptyList())
+                        // Bare reiser der du går til holdeplassen og går på der – ikke kjører innom den
+                        .filter { it.firstStopPlaceId == stopId }
+                }
+            }, 20, java.util.concurrent.TimeUnit.SECONDS).flatMap { f -> runCatching { f.get() }.getOrDefault(emptyList()) }
+        } finally {
+            pool.shutdownNow()
+        }
+
+        val all = main.getOrElse { if (viaTrips.isEmpty()) throw it else emptyList() } + viaTrips
+        val unique = all.distinctBy { t -> t.legs.joinToString("|") { "${it.mode}:${it.publicCode}:${it.start}" } }
+        // Pareto: dropp en reise hvis en annen går senere (eller samtidig) og er hjemme før (eller samtidig)
+        val best = unique.filter { b ->
+            unique.none { a -> a !== b && a.start >= b.start && a.end <= b.end && (a.start > b.start || a.end < b.end) }
+        }
+        return best.sortedBy { it.start }.take(count)
+    }
+
+    private fun nearbyStopIds(lat: Double, lon: Double): List<String> {
+        val query = """
+            query(${'$'}lat: Float!, ${'$'}lon: Float!, ${'$'}dist: Float!) {
+              nearest(latitude: ${'$'}lat, longitude: ${'$'}lon, maximumDistance: ${'$'}dist, maximumResults: 10,
+                      filterByPlaceTypes: [stopPlace], filterByInUse: true, multiModalMode: parent) {
+                edges { node { place { ... on StopPlace { id } } } }
+              }
+            }
+        """.trimIndent()
+        val edges = graphql(query, JSONObject().put("lat", lat).put("lon", lon).put("dist", ALT_STOP_RADIUS))
+            .getJSONObject("data").optJSONObject("nearest")?.optJSONArray("edges") ?: return emptyList()
+        return (0 until edges.length()).mapNotNull {
+            edges.getJSONObject(it).optJSONObject("node")?.optJSONObject("place")?.optString("id")?.ifBlank { null }
+        }.distinct()
+    }
+
+    private fun tripQuery(from: JSONObject, to: JSONObject, n: Int, viaStopId: String?): List<Trip> {
+        val viaArg = if (viaStopId != null) ", via: [{ visit: { stopLocationIds: [\"$viaStopId\"] } }]" else ""
+        val query = """
+            query(${'$'}from: Location!, ${'$'}to: Location!, ${'$'}n: Int!) {
+              trip(from: ${'$'}from, to: ${'$'}to, numTripPatterns: ${'$'}n, walkReluctance: 2.0$viaArg) {
+                $TRIP_FIELDS
+              }
+            }
+        """.trimIndent()
+        val vars = JSONObject().put("from", from).put("to", to).put("n", n)
         val patterns = graphql(query, vars).getJSONObject("data").optJSONObject("trip")
             ?.optJSONArray("tripPatterns") ?: return emptyList()
 
@@ -168,10 +233,13 @@ object EnturApi {
                         distance = l.optDouble("distance", 0.0).toInt(),
                         toName = l.optJSONObject("toPlace")?.optString("name").orEmpty(),
                         toQuayCode = l.optJSONObject("toPlace")?.optJSONObject("quay")?.optString("publicCode")?.ifBlank { null },
+                        fromStopPlaceId = quay?.optJSONObject("stopPlace")?.let { sp ->
+                            sp.optJSONObject("parent")?.optString("id")?.ifBlank { null } ?: sp.optString("id").ifBlank { null }
+                        },
                     )
                 },
             )
-        }.sortedBy { it.start }.take(count)
+        }
     }
 
     /** Linjer + plattformer ved en holdeplass, med eksempler på destinasjoner det neste døgnet. */

@@ -174,6 +174,7 @@ object WidgetRenderer {
 
         r.setTextViewText(R.id.destination, "Hjemme ${clock.format(Date(t.end))}")
         r.setTextViewText(R.id.detail, listOfNotNull(
+            first?.let { "fra ${it.fromName}" },
             "$total min",
             when (changes) { 0 -> if (first != null) "direkte" else null; 1 -> "1 bytte"; else -> "$changes bytter" },
             first?.let { "gå ${clock.format(Date(t.start))}" },

@@ -114,27 +114,66 @@ async function searchAddresses(text) {
   }));
 }
 
-async function fetchTripsHome(lat, lon, home, n) {
+const TRIP_FIELDS = `
+  tripPatterns { expectedStartTime expectedEndTime
+    legs { mode distance expectedStartTime expectedEndTime aimedStartTime realtime
+      line { publicCode transportMode presentation { colour textColour } }
+      fromPlace { name quay { id publicCode stopPlace { id parent { id } } } }
+      toPlace { name quay { publicCode } }
+      serviceJourney { id } datedServiceJourney { id }
+      fromEstimatedCall { destinationDisplay { frontText } cancellation }
+    }
+  }`;
+
+async function tripQuery(from, to, n, viaStopId) {
+  const via = viaStopId ? `, via: [{ visit: { stopLocationIds: ["${viaStopId}"] } }]` : "";
   const data = await graphql(`
     query($from: Location!, $to: Location!, $n: Int!) {
-      trip(from: $from, to: $to, numTripPatterns: $n) {
-        tripPatterns { expectedStartTime expectedEndTime
-          legs { mode distance expectedStartTime expectedEndTime aimedStartTime realtime
-            line { publicCode transportMode presentation { colour textColour } }
-            fromPlace { name quay { id publicCode } }
-            toPlace { name quay { publicCode } }
-            serviceJourney { id } datedServiceJourney { id }
-            fromEstimatedCall { destinationDisplay { frontText } cancellation }
-          }
+      trip(from: $from, to: $to, numTripPatterns: $n, walkReluctance: 2.0${via}) { ${TRIP_FIELDS} }
+    }`, { from, to, n });
+  return data.trip?.tripPatterns || [];
+}
+
+/** Holdeplassen du går på ved (forelder hvis den finnes). */
+function boardingStop(t) {
+  const sp = t.legs.find(l => l.line)?.fromPlace?.quay?.stopPlace;
+  return sp ? (sp.parent?.id || sp.id) : null;
+}
+
+/**
+ * Reiser hjem – også via holdeplasser litt lenger unna, siden det kan lønne seg å gå lenger til en
+ * buss som kommer raskere hjem. Reiser som både går tidligere og er hjemme senere enn et annet
+ * alternativ fjernes.
+ */
+async function fetchTripsHome(lat, lon, home, n) {
+  const from = { coordinates: { latitude: lat, longitude: lon }, name: "Din posisjon" };
+  const to = { coordinates: { latitude: home.lat, longitude: home.lon }, name: "Hjem" };
+  const main = await tripQuery(from, to, n + 3).catch(() => []);
+  let stops = [];
+  try {
+    const near = await graphql(`
+      query($lat: Float!, $lon: Float!) {
+        nearest(latitude: $lat, longitude: $lon, maximumDistance: 1000, maximumResults: 10,
+                filterByPlaceTypes: [stopPlace], filterByInUse: true, multiModalMode: parent) {
+          edges { node { place { ... on StopPlace { id } } } }
         }
-      }
-    }`, {
-      from: { coordinates: { latitude: lat, longitude: lon }, name: "Din posisjon" },
-      to: { coordinates: { latitude: home.lat, longitude: home.lon }, name: "Hjem" },
-      n: n + 1,
-    });
-  return (data.trip?.tripPatterns || [])
-    .sort((a, b) => a.expectedStartTime.localeCompare(b.expectedStartTime))
+      }`, { lat, lon });
+    const used = new Set(main.map(boardingStop));
+    stops = [...new Set((near.nearest?.edges || []).map(e => e.node?.place?.id).filter(Boolean))]
+      .filter(id => !used.has(id)).slice(0, 4);
+  } catch (e) { /* bare hovedsøket */ }
+  const via = (await Promise.all(stops.map(id =>
+    tripQuery(from, to, 3, id).then(r => r.filter(t => boardingStop(t) === id)).catch(() => [])))).flat();
+
+  const seen = new Set();
+  const all = [...main, ...via].filter(t => {
+    const k = t.legs.map(l => `${l.mode}:${l.line?.publicCode}:${l.expectedStartTime}`).join("|");
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+  const s = t => new Date(t.expectedStartTime).getTime(), e = t => new Date(t.expectedEndTime).getTime();
+  return all
+    .filter(b => !all.some(a => a !== b && s(a) >= s(b) && e(a) <= e(b) && (s(a) > s(b) || e(a) < e(b))))
+    .sort((a, b) => s(a) - s(b))
     .slice(0, n);
 }
 
