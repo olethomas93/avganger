@@ -91,16 +91,29 @@ object WidgetRenderer {
             else -> ""
         })
 
-        // Skrollbar liste: radene leveres av DepartureListService.
-        val svc = Intent(ctx, DepartureListService::class.java)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-        svc.data = Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)) // unik per widget
-        views.setRemoteAdapter(R.id.list, svc)
+        // Skrollbar liste. Android 12+: radene sendes med i samme oppdatering. Med en RemoteViewsService
+        // holder Android 16 hele widget-oppdateringen tilbake til tjenesten har svart («deferred»),
+        // og overskriften/«Oppdaterer…» ble da stående.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val items = RemoteViews.RemoteCollectionItems.Builder()
+                .setViewTypeCount(DepartureListService.VIEW_TYPES)
+            DepartureListService.rows(ctx, id, now).forEachIndexed { i, row -> items.addItem(i.toLong(), row) }
+            views.setRemoteAdapter(R.id.list, items.build())
+        } else {
+            val svc = Intent(ctx, DepartureListService::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            svc.data = Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)) // unik per widget
+            @Suppress("DEPRECATION")
+            views.setRemoteAdapter(R.id.list, svc)
+        }
         views.setEmptyView(R.id.list, R.id.empty)
         views.setPendingIntentTemplate(R.id.list, mapTemplate(ctx, id))
 
         mgr.updateAppWidget(id, views)
-        mgr.notifyAppWidgetViewDataChanged(id, R.id.list)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            @Suppress("DEPRECATION")
+            mgr.notifyAppWidgetViewDataChanged(id, R.id.list)
+        }
     }
 
     /**

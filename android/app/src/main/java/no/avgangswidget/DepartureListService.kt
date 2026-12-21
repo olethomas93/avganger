@@ -18,45 +18,54 @@ class DepartureListService : RemoteViewsService() {
         data class TripItem(val t: EnturApi.Trip) : Item()
     }
 
-    private class Factory(private val ctx: Context, private val widgetId: Int) : RemoteViewsFactory {
-        private var items: List<Item> = emptyList()
-        private var now = 0L
-        private var large = false
+    companion object {
+        const val VIEW_TYPES = 3
 
-        override fun onCreate() {}
-        override fun onDestroy() {}
-
-        override fun onDataSetChanged() {
-            now = System.currentTimeMillis()
-            val cfg = Store.loadConfig(ctx, widgetId)
-            val deps = if (cfg == null) emptyList() else Store.upcoming(ctx, widgetId, cfg, now)
-            large = cfg?.count == 1
-            items = if (cfg?.isHome == true) {
+        /** Alle radene i listen, ferdig tegnet. Brukes både av fabrikken og direkte av widgeten (Android 12+). */
+        fun rows(ctx: Context, widgetId: Int, now: Long = System.currentTimeMillis()): List<RemoteViews> {
+            val cfg = Store.loadConfig(ctx, widgetId) ?: return emptyList()
+            val deps = Store.upcoming(ctx, widgetId, cfg, now)
+            val large = cfg.count == 1
+            val items: List<Item> = if (cfg.isHome) {
                 Store.upcomingTrips(ctx, widgetId, cfg, now).map { Item.TripItem(it) }
-            } else if (cfg?.isNearest == true) {
+            } else if (cfg.isNearest) {
                 deps.groupBy { it.stopId }.values.flatMap { group ->
                     listOf(Item.Section(group.first().stopName.orEmpty(), group.first().distance)) + group.map { Item.Dep(it) }
                 }
             } else {
                 deps.map { Item.Dep(it) }
             }
+            return items.map { item ->
+                when (item) {
+                    is Item.Section -> WidgetRenderer.section(ctx, item.name, item.distance)
+                    is Item.Dep -> WidgetRenderer.row(ctx, item.d, now, large).apply {
+                        setOnClickFillInIntent(R.id.row_root, MapActivity.extras(item.d))
+                    }
+                    is Item.TripItem -> WidgetRenderer.tripRow(ctx, item.t, now, large).apply {
+                        WidgetRenderer.tripMapExtras(item.t)?.let { setOnClickFillInIntent(R.id.row_root, it) }
+                    }
+                }
+            }
+        }
+    }
+
+    private class Factory(private val ctx: Context, private val widgetId: Int) : RemoteViewsFactory {
+        private var rows: List<RemoteViews> = emptyList()
+
+        override fun onCreate() {}
+        override fun onDestroy() {}
+
+        override fun onDataSetChanged() {
+            rows = rows(ctx, widgetId)
         }
 
-        override fun getCount() = items.size
+        override fun getCount() = rows.size
 
-        override fun getViewAt(position: Int): RemoteViews = when (val item = items.getOrNull(position)) {
-            is Item.Section -> WidgetRenderer.section(ctx, item.name, item.distance)
-            is Item.Dep -> WidgetRenderer.row(ctx, item.d, now, large).apply {
-                setOnClickFillInIntent(R.id.row_root, MapActivity.extras(item.d))
-            }
-            is Item.TripItem -> WidgetRenderer.tripRow(ctx, item.t, now, large).apply {
-                WidgetRenderer.tripMapExtras(item.t)?.let { setOnClickFillInIntent(R.id.row_root, it) }
-            }
-            null -> RemoteViews(ctx.packageName, R.layout.widget_row)
-        }
+        override fun getViewAt(position: Int): RemoteViews =
+            rows.getOrNull(position) ?: RemoteViews(ctx.packageName, R.layout.widget_row)
 
         override fun getLoadingView(): RemoteViews? = null
-        override fun getViewTypeCount() = 3
+        override fun getViewTypeCount() = VIEW_TYPES
         override fun getItemId(position: Int) = position.toLong()
         override fun hasStableIds() = false
     }
