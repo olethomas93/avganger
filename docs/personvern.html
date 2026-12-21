@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avganger personvern</title>
+<meta name="claude:search" content="Personvernerklæring for Android-appen Avganger, en hjemskjerm-widget som viser kollektivavganger i Norge. Siden forklarer hvilke data appen bruker, at posisjon bare brukes mens appen er i bruk, og hvilke tjenester appen kontakter. Formell tekstside med rødt toppfelt, også kalt privacy policy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#ececec);--dim:light-dark(#5a5a5a,#a8a8a8);--red:#d32f2f;--line:light-dark(#e6e6e6,#2a2a2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--red);color:#fff}
+.wrap{max-width:760px;margin:0 auto;padding-inline:max(5vw,16px)}
+header .wrap{padding-block:clamp(36px,6vw,72px);display:flex;gap:24px;align-items:center}
+header svg{flex:none;width:clamp(64px,12vw,104px);height:auto}
+h1{font-size:clamp(34px,6vw,50px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0}
+header p{margin:8px 0 0;font-size:17px;opacity:.92}
+main .wrap{padding-block:clamp(28px,4vw,56px)}
+.lead{font-size:clamp(20px,2.6vw,24px);line-height:1.4;font-weight:600;margin:0 0 32px;padding-bottom:28px;border-bottom:3px solid var(--red)}
+h2{font-size:21px;line-height:1.2;font-weight:800;font-stretch:108%;margin:36px 0 8px}
+p,li{max-width:68ch}
+ul{padding-left:1.2em}
+li{margin:6px 0}
+a{color:var(--red)}
+.svc{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 20px;margin:12px 0;padding:0}
+.svc dt{font-weight:700}
+.svc dd{margin:0 0 12px;color:var(--ink)}
+footer .wrap{padding-block:24px 40px;color:var(--dim);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:560px){.svc{grid-template-columns:minmax(0,1fr)}.svc dd{margin-bottom:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6,16c0,0.88 0.39,1.67 1,2.22V20c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h4v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1.78c0.61,-0.55 1,-1.34 1,-2.22V6c0,-3.5 -3.58,-4 -6,-4s-6,0.5 -6,4v10zM9.5,17c-0.83,0 -1.5,-0.67 -1.5,-1.5S8.67,14 9.5,14s1.5,0.67 1.5,1.5S10.33,17 9.5,17zM14.5,17c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5zM16,11H8V6h8v5z"/></svg>
+    <div>
+      <h1>Personvernerklæring for Avganger</h1>
+      <p>Android-appen Avganger · com.northei.avganger · sist oppdatert 21. desember 2026</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <p class="lead">Avganger samler ikke inn personopplysninger. Appen har ingen brukerkontoer, ingen reklame og ingen analyse- eller sporingsverktøy, og alt du stiller inn lagres bare på telefonen din.</p>
+
+    <h2>Hva appen gjør</h2>
+    <p>Avganger er en hjemskjerm-widget som viser kollektivavganger i Norge: fra en holdeplass du velger, fra holdeplassene nærmest deg, eller som reiser fra der du er til hjemadressen din. Du kan trykke på en avgang for å se kjøretøyet i et kart.</p>
+
+    <h2>Posisjon brukes bare mens appen er i bruk</h2>
+    <ul>
+      <li>Bare når du bruker «Nærmeste holdeplasser» eller «Reise hjem», ber appen om tilgang til posisjonen din.</li>
+      <li>Appen har ikke tilgang til posisjon i bakgrunnen. Ny posisjon hentes bare når du åpner oppsettet eller trykker ↻ i widgeten.</li>
+      <li>Posisjonen sendes til Entur for å finne holdeplasser og reiser. Den siste posisjonen lagres bare på telefonen, og appen lagrer ingen posisjonshistorikk.</li>
+      <li>Posisjon er valgfritt. Appen fungerer uten posisjon når du velger en fast holdeplass.</li>
+    </ul>
+
+    <h2>Hjemadresse og innstillinger blir på telefonen</h2>
+    <p>Holdeplass, linjer, antall avganger og en eventuell hjemadresse lagres bare lokalt på telefonen. For å planlegge en reise hjem sendes hjemadressen, sammen med posisjonen din, til Entur. Sletter du widgeten eller avinstallerer appen, slettes innstillingene.</p>
+
+    <h2>Tjenester appen kontakter</h2>
+    <dl class="svc">
+      <dt>Entur</dt>
+      <dd>api.entur.io. Gir holdeplasser, avganger, reiseforslag og kjøretøyposisjoner. Søket ditt, valgt holdeplass og eventuelt posisjon eller hjemadresse sendes hit. Les <a href="https://www.entur.org/personvern/">Enturs personvernerklæring</a>.</dd>
+      <dt>Kartverket</dt>
+      <dd>cache.kartverket.no. Gir kartbildene når du åpner kartet. Bare kartutsnittet du ser på, blir hentet.</dd>
+    </dl>
+    <p>Som ved alle nettforespørsler ser disse tjenestene IP-adressen til telefonen din. Avganger deler ingen data med andre, og selger aldri data.</p>
+
+    <h2>Tillatelser</h2>
+    <ul>
+      <li><strong>Internett:</strong> for å hente avganger og kart.</li>
+      <li><strong>Posisjon (omtrentlig og nøyaktig), bare mens appen er i bruk:</strong> for «Nærmeste holdeplasser» og «Reise hjem».</li>
+    </ul>
+
+    <h2>Barn</h2>
+    <p>Appen retter seg ikke mot barn under 13 år og samler ikke inn opplysninger om noen.</p>
+
+    <h2>Endringer</h2>
+    <p>Endrer vi hvordan appen bruker data, oppdateres denne siden, og datoen øverst endres.</p>
+
+    <h2>Kontakt</h2>
+    <p>Spørsmål om personvern kan sendes til utviklerens e-postadresse, som står på Avganger-siden i Google Play under «Kontakt utvikleren».</p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">Avganger bruker data fra Entur (NLOD) og kart fra Kartverket. Appen er ikke laget av eller tilknyttet Entur.</div>
+</footer>
+</body>
+</html>

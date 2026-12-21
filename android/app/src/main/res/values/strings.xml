@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Avganger</string>
+    <string name="widget_name">Avganger</string>
+    <string name="widget_description">Sanntidsavganger for valgte linjer – trykk på en avgang for å se bussen i kart</string>
+    <string name="config_title">Ny avgangswidget</string>
+    <string name="search_hint">Søk etter holdeplass</string>
+    <string name="search_help">Skriv minst to bokstaver, f.eks. «Jernbanetorget» eller «Nationaltheatret».</string>
+    <string name="count_title">Antall avganger</string>
+    <string name="count_one">Viser den neste avgangen i stort format</string>
+    <string name="count_many">Viser de %1$d neste avgangene – listen kan skrolles</string>
+    <string name="lines_title">Linjer og retning</string>
+    <string name="lines_help">Ingen valgt = alle linjer. Hver plattform er én retning.</string>
+    <string name="select_all">Fjern alle</string>
+    <string name="save">Lagre widget</string>
+    <string name="refresh">Oppdater</string>
+    <string name="show_map">Vis i kart</string>
+    <string name="tap_to_configure">Trykk for å velge holdeplass</string>
+    <string name="no_stops">Fant ingen holdeplasser</string>
+    <string name="no_lines">Fant ingen linjer ved denne holdeplassen</string>
+    <string name="no_departures_day">Ingen avganger neste døgn</string>
+    <string name="error_prefix">Feil: %1$s</string>
+    <string name="launcher_title">Slik bruker du Avganger</string>
+    <string name="launcher_help">1. Hold fingeren på hjemskjermen → Widgets → «Avganger», og dra widgeten ut.
+
+2. Velg hva widgeten skal vise:
+   • 🏠 Reise hjem – neste reiser fra der du er til hjemadressen din
+   • 📍 Nærmeste holdeplasser – avganger der du er akkurat nå
+   • En fast holdeplass med linjene du velger
+
+3. I widgeten:
+   • Trykk på en avgang for å se bussen i kart
+   • Trykk på tittelen for å endre oppsettet
+   • Trykk ↻ for å oppdatere (og hente ny posisjon)
+
+Data: Entur (NLOD) · Kart: © Kartverket</string>
+    <string name="nearest_title">Nærmeste holdeplasser</string>
+    <string name="nearest_card_help">Avganger fra holdeplassene der du er akkurat nå</string>
+    <string name="or_search">…eller velg en fast holdeplass</string>
+    <string name="stops_title">Antall holdeplasser</string>
+    <string name="radius_title">Maks avstand</string>
+    <string name="only_bus">Bare buss</string>
+    <string name="count_many_per_stop">Viser inntil %1$d avganger per holdeplass – listen kan skrolles</string>
+    <string name="count_one_per_stop">Viser neste avgang fra hver holdeplass i stort format</string>
+    <string name="nearest_sub">Trykk ↻ i widgeten for å oppdatere posisjonen. Appen bruker bare posisjon mens den er i bruk.</string>
+    <string name="position_found">Posisjon funnet ✓</string>
+    <string name="position_searching">Finner posisjonen din…</string>
+    <string name="location_denied">Appen trenger posisjon for å finne nærmeste holdeplasser</string>
+    <string name="location_unavailable">Fant ikke posisjonen din – er posisjon slått på?</string>
+    <string name="finding_position">Finner posisjon…</string>
+    <string name="no_position">Ingen posisjon ennå – trykk ↻</string>
+    <string name="no_position_short">Trykk ↻ for posisjon</string>
+    <string name="position_at">Posisjon %1$s</string>
+    <string name="no_nearby">Ingen holdeplasser med avganger i nærheten – øk avstanden eller trykk ↻</string>
+    <string name="home_title">Reise hjem</string>
+    <string name="home_widget_title">🏠 Hjem</string>
+    <string name="home_card_help">Neste reiser fra der du er til hjemadressen din</string>
+    <string name="home_address">Hjemadresse</string>
+    <string name="home_hint">Søk etter adresse</string>
+    <string name="home_help">Skriv gate og nummer, f.eks. «Storgata 10, Tromsø», og velg fra listen.</string>
+    <string name="home_selected">Hjem: %1$s ✓</string>
+    <string name="home_sub">Viser reiser fra posisjonen din. Trykk ↻ i widgeten for å oppdatere posisjonen.</string>
+    <string name="count_trips_one">Viser neste reise hjem i stort format</string>
+    <string name="count_trips_many">Viser de %1$d neste reisene hjem</string>
+    <string name="choose_home_first">Velg hjemadresse fra listen først</string>
+    <string name="no_home">Mangler hjemadresse – trykk på tittelen</string>
+    <string name="at_home">Du er hjemme 🏠</string>
+    <string name="finding_trips">Finner reiser hjem…</string>
+    <string name="no_trips">Fant ingen reiser hjem akkurat nå</string>
+    <string name="count_trips_title">Antall reiser</string>
+</resources>

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Bussen live</title>
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1b1f; --dim: #5f6368; --line: #d32f2f; --line-text: #fff;
+    --chip: #eef0f4; --shadow: 0 6px 24px rgba(0,0,0,.18); --ok: #1e8e3e; --warn: #c25e00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1e1f24; --fg: #e8e8ec; --dim: #a0a4aa; --chip: #2b2d33; --shadow: 0 6px 24px rgba(0,0,0,.5); --ok: #81c995; --warn: #ffb25b; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Roboto", sans-serif; background: var(--bg); color: var(--fg); }
+  #map { position: absolute; inset: 0; }
+  .leaflet-control-attribution { font-size: 9px; }
+  .leaflet-container { background: #f2f2f2; }
+  @media (prefers-color-scheme: dark) {
+    .tiles { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
+    .leaflet-container { background: #1b1b1b; }
+    .leaflet-control-attribution { background: rgba(30,31,36,.8) !important; color: #aaa; }
+    .leaflet-control-attribution a { color: #ccc; }
+  }
+
+  .topbar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1000; display: flex; gap: 8px; pointer-events: none; }
+  .fab { pointer-events: auto; width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--bg); color: var(--fg);
+         box-shadow: var(--shadow); font-size: 20px; display: grid; place-items: center; }
+  .fab.active { background: var(--line); color: var(--line-text); }
+  .spacer { flex: 1; }
+
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1000; background: var(--bg); border-radius: 20px 20px 0 0;
+           box-shadow: var(--shadow); padding: 14px 18px calc(16px + env(safe-area-inset-bottom)); }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .badge { background: var(--line); color: var(--line-text); font-weight: 700; font-size: 18px; min-width: 48px; text-align: center;
+           border-radius: 8px; padding: 4px 8px; }
+  .dest { font-size: 18px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); background: var(--chip);
+         border-radius: 12px; padding: 3px 10px; margin-top: 10px; }
+  .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--dim); }
+  .dot.live { background: var(--ok); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .fact { background: var(--chip); border-radius: 12px; padding: 10px 12px; }
+  .fact .k { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+  .fact .v { font-size: 17px; font-weight: 700; margin-top: 2px; }
+  .fact .s { font-size: 12px; color: var(--dim); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .late { color: var(--warn); }
+  .err { color: var(--warn); font-size: 13px; margin-top: 8px; }
+
+  .bus { display: grid; place-items: center; }
+  .bus .c { width: 38px; height: 38px; border-radius: 19px; background: var(--line); color: var(--line-text); font-weight: 800; font-size: 13px;
+            display: grid; place-items: center; border: 3px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .bus.est .c { opacity: .8; border-style: dashed; }
+  .bus .arrow { position: absolute; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent;
+                border-bottom: 10px solid var(--line); top: -10px; left: 50%; margin-left: -7px; transform-origin: 7px 29px; }
+  .mystop { font-size: 11px; font-weight: 700; background: var(--bg); color: var(--fg); padding: 2px 6px; border-radius: 6px; box-shadow: var(--shadow); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="topbar">
+  <button class="fab" id="back" aria-label="Tilbake">←</button>
+  <div class="spacer"></div>
+  <button class="fab" id="route" aria-label="Vis hele ruten">⤢</button>
+  <button class="fab active" id="follow" aria-label="Følg bussen">◎</button>
+</div>
+
+<div class="sheet">
+  <div class="row">
+    <div class="badge" id="badge">–</div>
+    <div class="dest" id="dest">Laster …</div>
+  </div>
+  <div class="src"><span class="dot" id="dot"></span><span id="source">Henter posisjon …</span></div>
+  <div class="facts">
+    <div class="fact"><div class="k">Neste stopp</div><div class="v" id="nextTime">–</div><div class="s" id="nextName"></div></div>
+    <div class="fact"><div class="k" id="mineLabel">Ved din holdeplass</div><div class="v" id="mineTime">–</div><div class="s" id="mineName"></div></div>
+  </div>
+  <div class="err" id="err" hidden></div>
+</div>
+
+<script src="leaflet/leaflet.js"></script>
+<script>
+"use strict";
+const CLIENT = "privat-avgangswidget";
+const JP = "https://api.entur.io/journey-planner/v3/graphql";
+const VEH = "https://api.entur.io/realtime/v2/vehicles/graphql";
+
+// Parametre fra Android-appen (Android.params) eller iOS/Scriptable (window.AVGANGER_PARAMS).
+const P = new Map(Object.entries(window.AVGANGER_PARAMS || JSON.parse((window.Android && Android.params()) || "{}")));
+if (!window.Android) document.getElementById("back").style.visibility = "hidden";
+const SJ = P.get("sj"), DSJ = P.get("dsj"), MY_QUAY = P.get("quay");
+const COLOR = "#" + (P.get("color") || "D32F2F"), TEXT = "#" + (P.get("text") || "FFFFFF");
+document.documentElement.style.setProperty("--line", COLOR);
+document.documentElement.style.setProperty("--line-text", TEXT);
+document.getElementById("badge").textContent = P.get("line") || "?";
+document.getElementById("dest").textContent = P.get("dest") || "";
+
+const $ = id => document.getElementById(id);
+const hhmm = d => d.toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" });
+const mins = d => { const m = Math.round((d - Date.now()) / 60000); return m <= 0 ? "nå" : m < 60 ? `${m} min` : hhmm(d); };
+
+// ---------- Kart ----------
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([59.91, 10.75], 13);
+// Kartverkets åpne gråtonekart (ingen nøkkel). I mørk modus inverteres flisene med CSS.
+L.tileLayer("https://cache.kartverket.no/v1/wmts/1.0.0/topograatone/default/webmercator/{z}/{y}/{x}.png", {
+  maxZoom: 18, className: "tiles",
+  attribution: '&copy; <a href="https://www.kartverket.no/">Kartverket</a> · Data: <a href="https://entur.no">Entur</a>',
+}).addTo(map);
+
+let follow = true;
+$("follow").onclick = () => { follow = !follow; $("follow").classList.toggle("active", follow); if (follow && busPos) map.panTo(busPos); };
+$("route").onclick = () => { follow = false; $("follow").classList.remove("active"); if (routeLine) map.fitBounds(routeLine.getBounds(), { padding: [40, 40] }); };
+$("back").onclick = () => window.Android ? Android.close() : history.back();
+map.on("dragstart", () => { follow = false; $("follow").classList.remove("active"); });
+
+// ---------- API ----------
+async function gql(url, query, variables) {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "ET-Client-Name": CLIENT },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  if (j.errors && j.errors.length) throw new Error(j.errors[0].message);
+  return j.data;
+}
+
+function decodePolyline(str) {
+  let i = 0, lat = 0, lng = 0; const out = [];
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let b, shift = 0, result = 0;
+      do { b = str.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      const d = (result & 1) ? ~(result >> 1) : (result >> 1);
+      if (k === 0) lat += d; else lng += d;
+    }
+    out.push([lat / 1e5, lng / 1e5]);
+  }
+  return out;
+}
+
+const CALLS = `quay { id name latitude longitude }
+  aimedArrivalTime aimedDepartureTime expectedArrivalTime expectedDepartureTime
+  actualArrivalTime actualDepartureTime cancellation`;
+
+async function loadJourney() {
+  if (!SJ && !DSJ) throw new Error("Mangler tur-ID – trykk ↻ i widgeten og prøv igjen");
+  if (DSJ) {
+    const d = await gql(JP, `query($id: String!) { datedServiceJourney(id: $id) {
+        serviceJourney { pointsOnLink { points } } estimatedCalls { ${CALLS} } } }`, { id: DSJ });
+    if (d.datedServiceJourney) return { points: d.datedServiceJourney.serviceJourney.pointsOnLink?.points, calls: d.datedServiceJourney.estimatedCalls };
+  }
+  const d = await gql(JP, `query($id: String!) { serviceJourney(id: $id) {
+      pointsOnLink { points } estimatedCalls { ${CALLS} } } }`, { id: SJ });
+  if (!d.serviceJourney) throw new Error("Fant ikke turen");
+  return { points: d.serviceJourney.pointsOnLink?.points, calls: d.serviceJourney.estimatedCalls };
+}
+
+const VFIELDS = "lastUpdated bearing location { latitude longitude } serviceJourney { id } datedServiceJourney { id }";
+let vehicleStrategy = null; // husker hvilken spørring som fant bussen
+async function loadVehicle() {
+  const tries = vehicleStrategy ? [vehicleStrategy] : [
+    ["serviceJourneyId", SJ], ["datedServiceJourneyId", DSJ],
+  ];
+  for (const [arg, val] of tries) {
+    if (!val) continue;
+    try {
+      const d = await gql(VEH, `{ vehicles(${arg}: ${JSON.stringify(val)}) { ${VFIELDS} } }`, {});
+      const v = (d.vehicles || []).sort((a, b) => b.lastUpdated.localeCompare(a.lastUpdated))[0];
+      if (v) { vehicleStrategy = [arg, val]; return v; }
+    } catch (e) { /* argumentet støttes ikke / ingen data – prøv neste */ }
+  }
+  return null;
+}
+
+// ---------- Tegning ----------
+let routeLine, routePts = [], cum = [], stops = [], calls = [], busMarker, busPos, myMarker;
+
+function buildRoute(points, callList) {
+  calls = callList;
+  routePts = points ? decodePolyline(points) : callList.map(c => [c.quay.latitude, c.quay.longitude]);
+  cum = [0];
+  for (let i = 1; i < routePts.length; i++) cum.push(cum[i - 1] + map.distance(routePts[i - 1], routePts[i]));
+
+  if (routeLine) routeLine.remove();
+  routeLine = L.polyline(routePts, { color: COLOR, weight: 5, opacity: .85 }).addTo(map);
+
+  // Plasser hvert stopp på ruten (monotont framover) så vi kan interpolere langs veien.
+  stops.forEach(s => s.marker.remove());
+  let from = 0;
+  stops = callList.map(c => {
+    const ll = [c.quay.latitude, c.quay.longitude];
+    let best = from, bestD = Infinity;
+    for (let i = from; i < routePts.length; i++) {
+      const d = map.distance(ll, routePts[i]);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    from = best;
+    const mine = c.quay.id === MY_QUAY;
+    const marker = L.circleMarker(ll, {
+      radius: mine ? 8 : 4, color: mine ? "#fff" : COLOR, weight: mine ? 3 : 2,
+      fillColor: mine ? COLOR : "#fff", fillOpacity: 1,
+    }).addTo(map).bindTooltip(c.quay.name, { direction: "top", offset: [0, -6] });
+    if (mine) marker.bindTooltip(`<span class="mystop">${c.quay.name}</span>`, { permanent: true, direction: "top", offset: [0, -10], className: "", opacity: 1 });
+    return { call: c, dist: cum[best], marker };
+  });
+}
+
+const t = s => s ? new Date(s) : null;
+const depTime = c => t(c.actualDepartureTime) || t(c.expectedDepartureTime) || t(c.aimedDepartureTime);
+const arrTime = c => t(c.actualArrivalTime) || t(c.expectedArrivalTime) || t(c.aimedArrivalTime) || depTime(c);
+
+/** Beregnet posisjon ut fra sanntidstidene: hvor langt mellom forrige og neste stopp bussen er nå. */
+function estimate(now) {
+  if (!stops.length) return null;
+  if (now < depTime(stops[0].call)) return { dist: stops[0].dist, idx: 0, state: "start" };
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i], b = stops[i + 1];
+    const dep = depTime(a.call), arr = arrTime(b.call);
+    if (now < arrTime(a.call)) return { dist: a.dist, idx: i, state: "stop" };
+    if (now <= dep) return { dist: a.dist, idx: i, state: "stop" };
+    if (now < arr) {
+      const f = Math.min(1, Math.max(0, (now - dep) / (arr - dep)));
+      return { dist: a.dist + f * (b.dist - a.dist), idx: i + 1, state: "moving" };
+    }
+  }
+  return { dist: stops[stops.length - 1].dist, idx: stops.length - 1, state: "end" };
+}
+
+function pointAt(dist) {
+  let i = cum.findIndex(c => c >= dist);
+  if (i <= 0) return routePts[Math.max(0, i)];
+  const f = (dist - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+  return [routePts[i - 1][0] + f * (routePts[i][0] - routePts[i - 1][0]), routePts[i - 1][1] + f * (routePts[i][1] - routePts[i - 1][1])];
+}
+
+function busIcon(est, bearing) {
+  const arrow = bearing != null ? `<div class="arrow" style="transform: rotate(${bearing}deg)"></div>` : "";
+  return L.divIcon({ className: "", iconSize: [38, 38], iconAnchor: [19, 19],
+    html: `<div class="bus ${est ? "est" : ""}">${arrow}<div class="c">${P.get("line") || ""}</div></div>` });
+}
+
+let vehicle = null, firstFit = true;
+function draw() {
+  const now = new Date();
+  const est = estimate(now);
+  let pos, isGps = false;
+  const fresh = vehicle && (now - new Date(vehicle.lastUpdated)) < 3 * 60 * 1000;
+  if (fresh) { pos = [vehicle.location.latitude, vehicle.location.longitude]; isGps = true; }
+  else if (est && routePts.length) pos = pointAt(est.dist);
+  if (!pos) return;
+  busPos = pos;
+
+  if (!busMarker) busMarker = L.marker(pos, { zIndexOffset: 1000 }).addTo(map);
+  busMarker.setLatLng(pos).setIcon(busIcon(!isGps, isGps ? vehicle.bearing : null));
+
+  if (firstFit) {
+    firstFit = false;
+    const mine = stops.find(s => s.call.quay.id === MY_QUAY);
+    if (mine) map.fitBounds(L.latLngBounds([pos, mine.marker.getLatLng()]).pad(.35), { maxZoom: 16 });
+    else map.setView(pos, 15);
+  } else if (follow) map.panTo(pos, { animate: true });
+
+  // Infopanel
+  $("dot").classList.toggle("live", isGps);
+  if (isGps) {
+    const age = Math.round((now - new Date(vehicle.lastUpdated)) / 1000);
+    $("source").textContent = `Live GPS · oppdatert ${age < 60 ? age + " s" : Math.round(age / 60) + " min"} siden`;
+  } else {
+    $("source").textContent = est?.state === "start" ? "Har ikke startet ennå · beregnet posisjon"
+      : est?.state === "end" ? "Fremme ved endeholdeplass"
+      : "Beregnet posisjon fra sanntidstider (selskapet deler ikke GPS)";
+  }
+
+  const next = est && stops[Math.min(est.idx + (est.state === "stop" ? 1 : 0), stops.length - 1)];
+  if (next) {
+    const a = arrTime(next.call);
+    $("nextTime").textContent = mins(a);
+    $("nextName").textContent = `${next.call.quay.name} · ${hhmm(a)}`;
+  }
+  const mine = stops.find(s => s.call.quay.id === MY_QUAY);
+  if (mine) {
+    const d = depTime(mine.call), aimed = t(mine.call.aimedDepartureTime);
+    const passed = d < now - 30000;
+    $("mineLabel").textContent = passed ? "Gikk fra din holdeplass" : "Ved din holdeplass";
+    $("mineTime").textContent = passed ? hhmm(d) : mins(d);
+    $("mineTime").classList.toggle("late", aimed && d - aimed >= 120000);
+    const delay = aimed ? Math.round((d - aimed) / 60000) : 0;
+    $("mineName").textContent = `${mine.call.quay.name} · ${hhmm(d)}${delay >= 1 ? ` (+${delay})` : ""}`;
+  }
+}
+
+function showError(e) { $("err").hidden = false; $("err").textContent = "⚠ " + (e.message || e); }
+function clearError() { $("err").hidden = true; }
+
+async function refreshJourney() {
+  try { const j = await loadJourney(); buildRoute(j.points, j.calls); clearError(); draw(); }
+  catch (e) { showError(e); }
+}
+async function refreshVehicle() {
+  try { vehicle = await loadVehicle(); draw(); } catch (e) { /* GPS er valgfritt */ }
+}
+
+(async () => {
+  await refreshJourney();
+  await refreshVehicle();
+  setInterval(refreshVehicle, 5000);
+  setInterval(refreshJourney, 30000);
+  setInterval(draw, 1000);
+})();
+</script>
+</body>
+</html>

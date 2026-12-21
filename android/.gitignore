@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+# Signeringsnøkkel – ALDRI i git, men ta sikkerhetskopi!
+keystore.properties
+keystore/
+*.jks

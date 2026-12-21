@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#FF1B1C21</color>
+    <color name="row_bg">#FF26282E</color>
+    <color name="text_primary">#E8E8EC</color>
+    <color name="text_secondary">#A0A4AA</color>
+    <color name="accent">#B5C4FF</color>
+    <color name="accent_container">#2E3A63</color>
+    <color name="delayed">#FFB25B</color>
+    <color name="cancelled">#FF7A7A</color>
+    <color name="live">#81C995</color>
+</resources>
