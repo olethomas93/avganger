@@ -126,7 +126,7 @@ object WidgetRenderer {
 
     fun row(ctx: Context, d: EnturApi.Departure, now: Long, large: Boolean): RemoteViews {
         val r = RemoteViews(ctx.packageName, if (large) R.layout.widget_row_large else R.layout.widget_row)
-        r.setTextViewText(R.id.line, d.publicCode)
+        r.setTextViewText(R.id.line, LineColors.label(d.publicCode, d.mode))
         r.setTextColor(R.id.line, LineColors.text(d.textColor))
         r.setInt(R.id.line_bg, "setColorFilter", LineColors.background(d.color, d.mode))
         r.setTextViewText(R.id.destination, d.destination)
@@ -147,7 +147,7 @@ object WidgetRenderer {
         }))
 
         val parts = mutableListOf<String>()
-        d.quayCode?.let { parts += "Plattform $it" }
+        d.quayCode?.let { parts += "${LineColors.quayLabel(d.mode)} $it" }
         parts += (if (d.realtime) "" else "ca. ") + clock.format(Date(d.expected)) +
             (if (delayMin >= 1 && !d.cancelled) "  (+$delayMin)" else "")
         r.setTextViewText(R.id.detail, parts.joinToString("  ·  "))
@@ -219,7 +219,8 @@ object WidgetRenderer {
         return s
     }
 
-    private fun place(name: String, quay: String?) = if (quay.isNullOrBlank()) name else "$name (pl. $quay)"
+    private fun place(name: String, quay: String?, mode: String = "bus") =
+        if (quay.isNullOrBlank()) name else if (mode == "water") "$name (kai $quay)" else "$name (pl. $quay)"
 
     /** Stegene i en reise som egne små rader. */
     private fun tripSteps(ctx: Context, t: EnturApi.Trip): List<RemoteViews> {
@@ -237,9 +238,9 @@ object WidgetRenderer {
                 }
                 val via = l.destination?.takeIf { it.isNotBlank() }?.let { "mot $it" }
                 val ride = ((l.end - l.start) / 60_000).toInt()
-                steps += stepView(ctx, l.publicCode.orEmpty(),
+                steps += stepView(ctx, LineColors.label(l.publicCode, l.mode),
                     LineColors.background(l.color, l.mode), LineColors.text(l.textColor),
-                    "${clock.format(Date(l.start))} ${place(l.fromName, l.quayCode)}",
+                    "${clock.format(Date(l.start))} ${place(l.fromName, l.quayCode, l.mode)}",
                     listOfNotNull(via, "av ${l.toName} ${clock.format(Date(l.end))}", "$ride min").joinToString("  ·  "),
                     mainColor = if (l.cancelled) ctx.getColor(R.color.cancelled) else null)
             } else {
@@ -247,7 +248,7 @@ object WidgetRenderer {
                 val isLast = i == legs.lastIndex
                 val target = when {
                     isLast -> "hjem"
-                    else -> legs.getOrNull(i + 1)?.let { n -> "til " + place(n.fromName, n.quayCode) } ?: ""
+                    else -> legs.getOrNull(i + 1)?.let { n -> "til " + place(n.fromName, n.quayCode, n.mode) } ?: ""
                 }
                 val prevTransit = legs.getOrNull(i - 1)?.isTransit == true
                 val nextTransit = legs.getOrNull(i + 1)?.isTransit == true

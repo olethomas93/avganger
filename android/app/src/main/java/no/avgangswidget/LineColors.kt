@@ -15,4 +15,21 @@ object LineColors {
 
     fun background(hex: String?, mode: String): Int = Color.parseColor("#" + (hex ?: fallbackHex(mode)))
     fun text(hex: String?): Int = Color.parseColor("#" + (hex ?: "FFFFFF"))
+
+    /**
+     * Teksten i linjemerket. Ferger og hurtigbåter får et båtikon; de har ofte tomt eller langt
+     * internt rutenummer (f.eks. «1018»), og da vises bare ikonet.
+     */
+    fun label(code: String?, mode: String): String {
+        val c = code?.trim().orEmpty()
+        return when {
+            mode == "water" && (c.isEmpty() || c.length > 3) -> "⛴"
+            mode == "water" -> "⛴ $c"
+            c.isEmpty() -> when (mode) { "rail" -> "🚆"; "tram" -> "🚋"; "metro" -> "🚇"; else -> "🚌" }
+            else -> c
+        }
+    }
+
+    /** «Kai» for båt, ellers «Plattform». */
+    fun quayLabel(mode: String) = if (mode == "water") "Kai" else "Plattform"
 }

@@ -177,6 +177,13 @@ async function fetchTripsHome(lat, lon, home, n) {
     .slice(0, n);
 }
 
+/** Linjemerke: ferger/hurtigbåter får båtikon (de har ofte tomt eller langt internt rutenummer). */
+function lineLabel(line) {
+  const c = (line?.publicCode || "").trim();
+  if (line?.transportMode === "water") return c && c.length <= 3 ? `⛴ ${c}` : "⛴";
+  return c || "🚌";
+}
+
 /** Reisens steg som korte tekster: gange, linje med påstigning → avstigning, og bytter. */
 function tripSteps(legs) {
   const out = [];
@@ -186,11 +193,11 @@ function tripSteps(legs) {
     if (l.line) {
       const from = l.fromPlace?.name || "";
       const to = l.toPlace?.name || "";
-      const quay = l.fromPlace?.quay?.publicCode ? ` pl. ${l.fromPlace.quay.publicCode}` : "";
+      const quay = l.fromPlace?.quay?.publicCode ? ` ${l.mode === "water" ? "kai" : "pl."} ${l.fromPlace.quay.publicCode}` : "";
       const cancelled = l.fromEstimatedCall?.cancellation ? "✕ " : "";
       out.push(rides === 0
-        ? `${cancelled}${l.line.publicCode} ${fmt.string(new Date(l.expectedStartTime))} ${from}${quay} → ${to}`
-        : `bytt på ${from}${quay}: ${cancelled}${l.line.publicCode} → ${to}`);
+        ? `${cancelled}${lineLabel(l.line)} ${fmt.string(new Date(l.expectedStartTime))} ${from}${quay} → ${to}`
+        : `bytt på ${from}${quay}: ${cancelled}${lineLabel(l.line)} → ${to}`);
       rides++;
     } else if (m >= 1) {
       out.push(`🚶 ${m} min`);
@@ -370,7 +377,7 @@ async function buildHomeWidget(cfg, family) {
     badge.setPadding(2, 5, 2, 5);
     badge.size = new Size(family === "small" ? 30 : 36, 20);
     badge.centerAlignContent();
-    const bt = badge.addText(first ? first.line.publicCode : "🚶");
+    const bt = badge.addText(first ? lineLabel(first.line) : "🚶");
     bt.font = Font.boldSystemFont(12);
     bt.textColor = first ? new Color("#" + lineText(first.line)) : COLORS.text;
     row.addSpacer(8);
@@ -489,7 +496,7 @@ function addRow(w, c, now, family, large) {
   badge.setPadding(2, 5, 2, 5);
   badge.size = new Size(large ? 48 : family === "small" ? 30 : 36, large ? 28 : 20);
   badge.centerAlignContent();
-  const lt = badge.addText(line.publicCode || "?");
+  const lt = badge.addText(lineLabel(line));
   lt.font = Font.boldSystemFont(large ? 17 : 12);
   lt.textColor = new Color("#" + lineText(line));
   lt.minimumScaleFactor = 0.6;
@@ -508,7 +515,7 @@ function addRow(w, c, now, family, large) {
   dest.lineLimit = 1;
   if (family !== "small") {
     const parts = [];
-    if (c.quay.publicCode) parts.push(`Plattform ${c.quay.publicCode}`);
+    if (c.quay.publicCode) parts.push(`${line.transportMode === "water" ? "Kai" : "Plattform"} ${c.quay.publicCode}`);
     parts.push((c.realtime ? "● " : "ca. ") + fmt.string(expected) + (delayMin >= 1 && !c.cancellation ? ` (+${delayMin})` : ""));
     const det = mid.addText(parts.join(" · "));
     det.font = Font.systemFont(10);

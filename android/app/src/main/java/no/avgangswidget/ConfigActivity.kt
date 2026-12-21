@@ -420,7 +420,7 @@ class ConfigActivity : AppCompatActivity() {
             val checked = position in selected
 
             val badge = v.findViewById<TextView>(R.id.badge)
-            badge.text = c.publicCode
+            badge.text = LineColors.label(c.publicCode, c.mode)
             badge.setTextColor(LineColors.text(c.textColor))
             badge.background = GradientDrawable().apply {
                 cornerRadius = 8 * resources.displayMetrics.density
@@ -429,7 +429,7 @@ class ConfigActivity : AppCompatActivity() {
             v.findViewById<TextView>(R.id.dest).text =
                 if (c.destinations.isEmpty()) getString(R.string.no_departures_day)
                 else "→ " + c.destinations.take(3).joinToString(" / ")
-            v.findViewById<TextView>(R.id.quay).text = c.quayCode?.let { "Plattform $it" } ?: "Plattform ukjent"
+            v.findViewById<TextView>(R.id.quay).text = c.quayCode?.let { "${LineColors.quayLabel(c.mode)} $it" } ?: "${LineColors.quayLabel(c.mode)} ukjent"
             v.findViewById<MaterialCheckBox>(R.id.check).isChecked = checked
             (v as MaterialCardView).isChecked = checked
             // Kortet fanger trykket selv, så avkrysning må håndteres her (ikke via ListView).

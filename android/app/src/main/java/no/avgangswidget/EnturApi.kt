@@ -50,7 +50,8 @@ object EnturApi {
         /** Holdeplassen (StopPlace) du går på ved – brukes bare mens reisene sammenlignes. */
         val fromStopPlaceId: String? = null,
     ) {
-        val isTransit get() = mode != "foot" && publicCode != null
+        // Ferger mangler ofte linjenummer, så transportmiddelet avgjør – ikke om det finnes et nummer
+        val isTransit get() = mode !in setOf("foot", "bicycle", "car", "scooter", "")
     }
 
     /** Et reisealternativ fra posisjonen din til hjemmet. */
